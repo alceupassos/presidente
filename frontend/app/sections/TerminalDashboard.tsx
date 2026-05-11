@@ -34,11 +34,11 @@ const DENSITIES: Record<string, Density> = {
 };
 
 const DEFAULT_TWEAKS: TerminalTweaks = {
-  palette: "onyx",
+  palette: "paper",
   mono: "ibm",
   sans: "inter",
   density: "regular",
-  layout: "grid",
+  layout: "wide",
   chartStyle: "bars",
   hero: "ticker",
   showFunctionBar: true,
