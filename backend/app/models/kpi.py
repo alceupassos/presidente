@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import String, DateTime, Float, Boolean
+from sqlalchemy import String, Text, DateTime, Float, Boolean
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.core.database import Base
 import uuid
@@ -34,7 +35,7 @@ class KpiSnapshot(Base):
     change_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     components: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
-    metadata: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    meta_data: Mapped[Optional[dict]] = mapped_column("metadata", JSONB, nullable=True)
 
     snapshot_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -57,7 +58,7 @@ class Alert(Base):
     priority: Mapped[str] = mapped_column(String(20), default="medium")
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
-    channels: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
+    channels: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

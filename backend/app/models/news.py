@@ -22,9 +22,9 @@ class NewsItem(Base):
     collected_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     published_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
-    theme_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    actor_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    organ_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
+    theme_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    actor_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    organ_tags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
 
     sentiment_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     sentiment_label: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
@@ -46,8 +46,8 @@ class NewsCluster(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     main_event: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    actors: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
+    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    actors: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
 
     narrative_divergence: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

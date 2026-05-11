@@ -46,9 +46,9 @@ class SocialPost(Base):
     comments_count: Mapped[Optional[int]] = mapped_column(default=0)
     engagement_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
-    hashtags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    mentions: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
+    hashtags: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    mentions: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
 
     sentiment_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     sentiment_label: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)

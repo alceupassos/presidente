@@ -16,6 +16,7 @@ __pycache__/
 out/
 dist/
 build/
+*.tsbuildinfo
 
 # IDE
 .idea/
@@ -30,6 +31,9 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Local agent/runtime state
+.omx/
 
 # Testing
 coverage/

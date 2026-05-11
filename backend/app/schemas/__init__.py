@@ -140,3 +140,28 @@ class OverviewResponse(BaseModel):
     total_news: int = 0
     total_events: int = 0
     last_update: Optional[datetime] = None
+
+
+class LiveHeadline(BaseModel):
+    source: str
+    title: str
+    url: str
+    published_at: Optional[datetime] = None
+    summary: Optional[str] = None
+
+
+class LiveSourceCard(BaseModel):
+    source: str
+    label: str
+    count: int = 0
+    last_update: Optional[datetime] = None
+    latest_title: Optional[str] = None
+    latest_url: Optional[str] = None
+
+
+class LiveOverviewResponse(BaseModel):
+    generated_at: datetime
+    ticker_items: list[LiveHeadline] = []
+    top_headlines: list[LiveHeadline] = []
+    source_cards: list[LiveSourceCard] = []
+    trending_topics: list[str] = []

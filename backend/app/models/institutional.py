@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import String, Text, DateTime, Float, Boolean, Enum as SQLEnum
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.core.database import Base
 import uuid
@@ -35,10 +36,10 @@ class InstitutionalEvent(Base):
     location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     source_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
-    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    actors: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    related_bills: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)]
-    related_persons: Mapped[Optional[list[uuid.UUID]]] = mapped_column(JSONB, nullable=True)]
+    themes: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    actors: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    related_bills: Mapped[Optional[list[str]]] = mapped_column(JSONB, nullable=True)
+    related_persons: Mapped[Optional[list[uuid.UUID]]] = mapped_column(JSONB, nullable=True)
 
     political_relevance: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     media_volume: Mapped[Optional[int]] = mapped_column(default=0)
