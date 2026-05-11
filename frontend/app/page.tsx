@@ -1,7 +1,5 @@
-import HomeDashboard from "./sections/HomeDashboard";
-import { getHomeOverview } from "../lib/home-overview";
+import TerminalDashboard from "./sections/TerminalDashboard";
 
-export default async function HomePage() {
-  const data = await getHomeOverview();
-  return <HomeDashboard data={data} />;
+export default function HomePage() {
+  return <TerminalDashboard />;
 }
