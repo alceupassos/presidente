@@ -259,6 +259,7 @@ def _build_source_cards(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         cards.append(
             {
+                "source_key": source_key,
                 "source": source_name,
                 "label": SOURCE_LABELS[source_key],
                 "count": len(source_items),

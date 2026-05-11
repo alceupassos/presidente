@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { TERMINAL_DATA } from "@/lib/terminal-data";
-import type { Palette, Density, TerminalTweaks } from "@/lib/terminal-types";
+import { createContext, useContext, useState, useEffect, useMemo } from "react";
+import { fetchLiveOverviewClient } from "@/lib/live-overview";
+import { mergeTerminalWithLive, type MergedTerminalView } from "@/lib/terminal-live-adapter";
+import type { Palette, Density, TerminalTweaks, TickerItem } from "@/lib/terminal-types";
 
 const PALETTES: Record<string, Palette> = {
   onyx: { bg: "#0a0a0c", surface: "#101015", surface2: "#15151d", border: "#1f1f2a", text: "#e9eaf2", dim: "#8b8da3", muted: "#5b5d72", accent: "#FFB200", up: "#21d07a", down: "#ff4d5e", flat: "#5b5d72", cyan: "#5cd1ff", mag: "#ff66c8", name: "Onyx · Amber" },
@@ -12,17 +13,18 @@ const PALETTES: Record<string, Palette> = {
 };
 
 const FONT_MONO: Record<string, string> = {
-  ibm: "'IBM Plex Mono', ui-monospace, monospace",
-  jet: "'JetBrains Mono', ui-monospace, monospace",
-  geist: "'Geist Mono', ui-monospace, monospace",
-  berk: "'Berkeley Mono', 'IBM Plex Mono', ui-monospace, monospace",
+  ibm: "var(--font-ibm-plex-mono), 'IBM Plex Mono', ui-monospace, monospace",
+  jet: "var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace",
+  geist: "'Geist Mono', var(--font-ibm-plex-mono), ui-monospace, monospace",
+  berk: "'Berkeley Mono', var(--font-ibm-plex-mono), ui-monospace, monospace",
 };
 
 const FONT_TEXT: Record<string, string> = {
-  inter: "'Inter', ui-sans-serif, system-ui",
-  geist: "'Geist', 'Inter', ui-sans-serif, system-ui",
-  serif: "'Source Serif 4', 'Spectral', ui-serif, Georgia",
-  plexserif: "'IBM Plex Serif', ui-serif, Georgia",
+  inter: "var(--font-inter), ui-sans-serif, system-ui",
+  geist: "'Geist', var(--font-inter), ui-sans-serif, system-ui",
+  graphik: "'Sohne', var(--font-inter), ui-sans-serif, system-ui",
+  serif: "var(--font-source-serif-4), 'Spectral', ui-serif, Georgia",
+  plexserif: "var(--font-ibm-plex-serif), ui-serif, Georgia",
 };
 
 const DENSITIES: Record<string, Density> = {
@@ -32,15 +34,22 @@ const DENSITIES: Record<string, Density> = {
 };
 
 const DEFAULT_TWEAKS: TerminalTweaks = {
-  palette: "paper",
+  palette: "onyx",
   mono: "ibm",
   sans: "inter",
   density: "regular",
-  layout: "wide",
+  layout: "grid",
+  chartStyle: "bars",
   hero: "ticker",
   showFunctionBar: true,
   blink: true,
 };
+
+const TerminalViewContext = createContext<MergedTerminalView>(mergeTerminalWithLive(null));
+
+function useTerminalView(): MergedTerminalView {
+  return useContext(TerminalViewContext);
+}
 
 // Helpers
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -193,7 +202,7 @@ function CommandBar({ p, query, setQuery }: { p: Palette; query: string; setQuer
   );
 }
 
-function TickerStrip({ p, items, blink }: { p: Palette; items: typeof TERMINAL_DATA.tickerItems; blink: boolean }) {
+function TickerStrip({ p, items, blink }: { p: Palette; items: TickerItem[]; blink: boolean }) {
   const all = [...items, ...items];
   return (
     <div
@@ -252,7 +261,8 @@ function TickerStrip({ p, items, blink }: { p: Palette; items: typeof TERMINAL_D
 
 // Hero components
 function HeroTickerStatus({ p }: { p: Palette }) {
-  const { candidates } = TERMINAL_DATA;
+  const { data } = useTerminalView();
+  const { candidates } = data;
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${candidates.length}, 1fr)`, borderBottom: `1px solid ${p.border}` }}>
       {candidates.map((c, i) => (
@@ -310,12 +320,85 @@ function HeroTickerStatus({ p }: { p: Palette }) {
   );
 }
 
+function HeroHotFeed({ p }: { p: Palette }) {
+  const { data } = useTerminalView();
+  const top = data.headlines.slice(0, 3);
+  return (
+    <div style={{ padding: "12px 14px", borderBottom: `1px solid ${p.border}`, background: p.surface }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 8 }}>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 10.5, color: p.accent, fontWeight: 700, letterSpacing: ".16em" }}>HOT · TOP 3</span>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: p.dim }}>fila quente</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+        {top.map((h, i) => {
+          const ol = data.outlets.find((o) => o.id === h.outlet);
+          return (
+            <div key={h.id} style={{ borderLeft: `2px solid ${p.accent}`, padding: "2px 10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: "var(--mono)", fontSize: 10, color: p.dim, marginBottom: 3 }}>
+                <span style={{ color: p.accent, fontWeight: 700 }}>#{i + 1}</span>
+                <span>{ol?.name ?? h.outletDisplay ?? h.outlet}</span>
+                <span>·</span>
+                <span>{h.time}</span>
+                <span style={{ marginLeft: "auto", color: h.sentiment > 0 ? p.up : h.sentiment < 0 ? p.down : p.dim }}>U {h.urgency.toFixed(1)}</span>
+              </div>
+              <div style={{ fontFamily: "var(--sans)", fontSize: 14, lineHeight: 1.35, color: p.text, fontWeight: 500 }}>{h.title}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function HeroEditorial({ p }: { p: Palette }) {
+  const { data, sources } = useTerminalView();
+  const lead = data.headlines[0];
+  const dt = data.now;
+  const dateStr = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" }).toUpperCase();
+  const timeStr = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  const activeSources = data.sourcePulse.filter((s) => s.count > 0).length;
+  const headlineCount = data.headlines.length;
+  return (
+    <div style={{ padding: "18px 22px 16px", borderBottom: `1px solid ${p.border}`, background: p.surface }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "var(--mono)", fontSize: 10.5, color: p.dim, marginBottom: 8, letterSpacing: ".16em" }}>
+        <Dot color={p.up} pulse /> RADAR {sources.liveConnected ? "AO VIVO" : "OFFLINE"} · {dateStr} · {timeStr} BSB
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 24, alignItems: "end" }}>
+        <h1 style={{ margin: 0, fontFamily: "var(--sans)", fontWeight: 600, fontSize: 34, lineHeight: 1.05, color: p.text, letterSpacing: "-.015em" }}>
+          {lead?.title ?? "Carregando manchete principal…"}
+        </h1>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, fontFamily: "var(--mono)" }}>
+          <div>
+            <div style={{ fontSize: 9, color: p.muted, letterSpacing: ".12em" }}>MANCHETES</div>
+            <div style={{ fontSize: 22, color: p.text, fontWeight: 600 }}>{headlineCount}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 9, color: p.muted, letterSpacing: ".12em" }}>PULSO</div>
+            <div style={{ fontSize: 22, color: p.text, fontWeight: 600 }}>{data.sourcePulse.length}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 9, color: p.muted, letterSpacing: ".12em" }}>FONTES ATIVAS</div>
+            <div style={{ fontSize: 22, color: p.text, fontWeight: 600 }}>{activeSources || "—"}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 9, color: p.muted, letterSpacing: ".12em" }}>API</div>
+            <div style={{ fontSize: 22, color: sources.liveConnected ? p.up : p.accent, fontWeight: 600 }}>{sources.liveConnected ? "OK" : "FB"}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StatusBar({ p, time }: { p: Palette; time: string }) {
+  const { sources } = useTerminalView();
+  const hq = sources.headlines === "live" ? "LIVE" : "SIM";
+  const tk = sources.ticker === "live" ? "LIVE" : "SIM";
   return (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: "auto auto auto 1fr auto auto auto",
+        gridTemplateColumns: "auto auto auto auto 1fr auto auto auto",
         alignItems: "center",
         gap: 14,
         padding: "4px 10px",
@@ -327,15 +410,20 @@ function StatusBar({ p, time }: { p: Palette; time: string }) {
       }}
     >
       <span>
-        <Dot color={p.up} pulse /> FEED OK
+        <Dot color={p.up} pulse /> API {sources.liveConnected ? "OK" : "FB"}
+      </span>
+      <span>
+        HQ <span style={{ color: sources.headlines === "live" ? p.up : p.accent }}>{hq}</span>
+      </span>
+      <span>
+        TK <span style={{ color: sources.ticker === "live" ? p.up : p.accent }}>{tk}</span>
       </span>
       <span>
         LAT <span style={{ color: p.text }}>184ms</span>
       </span>
-      <span>
-        QUEUE <span style={{ color: p.text }}>0</span>
+      <span style={{ color: p.muted, justifySelf: "center" }}>
+        portal.política · br · 2026 · candidatos/pesquisa/calor = simulação até fonte oficial
       </span>
-      <span style={{ color: p.muted, justifySelf: "center" }}>portal.política · br · 2026 · build 26.05.11-r3</span>
       <span>
         USR <span style={{ color: p.text }}>op-2841</span>
       </span>
@@ -383,14 +471,15 @@ function Panel({ code, label, right, children, p, style }: { code: string; label
 }
 
 function PanelFila({ p }: { p: Palette }) {
+  const { data } = useTerminalView();
   const [filter, setFilter] = useState("all");
-  const data = useMemo(() => {
-    if (filter === "all") return TERMINAL_DATA.headlines;
-    return TERMINAL_DATA.headlines.filter((h) => h.mentions.includes(filter));
-  }, [filter]);
+  const rows = useMemo(() => {
+    if (filter === "all") return data.headlines;
+    return data.headlines.filter((h) => h.mentions.includes(filter));
+  }, [filter, data.headlines]);
 
   return (
-    <Panel p={p} code="FQ-01" label="Fila quente · urgência" right={`${data.length} itens`}>
+    <Panel p={p} code="FQ-01" label="Fila quente · urgência" right={`${rows.length} itens`}>
       <div
         style={{
           display: "flex",
@@ -401,7 +490,7 @@ function PanelFila({ p }: { p: Palette }) {
           fontSize: 10.5,
         }}
       >
-        {([{ k: "all", n: "TODOS" }, ...TERMINAL_DATA.candidates.map((c) => ({ k: c.id, n: c.short.toUpperCase(), c: c.color }))] as Array<{ k: string; n: string; c?: string }>).map((b) => (
+        {([{ k: "all", n: "TODOS" }, ...data.candidates.map((c) => ({ k: c.id, n: c.short.toUpperCase(), c: c.color }))] as Array<{ k: string; n: string; c?: string }>).map((b) => (
           <button
             key={b.k}
             onClick={() => setFilter(b.k)}
@@ -435,14 +524,14 @@ function PanelFila({ p }: { p: Palette }) {
             </tr>
           </thead>
           <tbody>
-            {data.map((h, i) => {
-              const ol = TERMINAL_DATA.outlets.find((o) => o.id === h.outlet);
+            {rows.map((h, i) => {
+              const ol = data.outlets.find((o) => o.id === h.outlet);
               const senColor = h.sentiment > 0.05 ? p.up : h.sentiment < -0.05 ? p.down : p.flat;
               return (
                 <tr key={h.id} style={{ borderBottom: `1px solid ${p.border}` }}>
                   <td style={{ padding: "7px 10px", color: p.dim, fontVariantNumeric: "tabular-nums" }}>{String(i + 1).padStart(2, "0")}</td>
                   <td style={{ padding: "7px 6px", color: p.dim }}>{h.time}</td>
-                  <td style={{ padding: "7px 6px", color: p.text }}>{ol?.name || h.outlet}</td>
+                  <td style={{ padding: "7px 6px", color: p.text }}>{ol?.name ?? h.outletDisplay ?? h.outlet}</td>
                   <td style={{ padding: "7px 6px", color: p.text, fontFamily: "var(--sans)", fontSize: 13, lineHeight: 1.35, maxWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                       <div style={{ flex: 1 }}>
@@ -451,7 +540,7 @@ function PanelFila({ p }: { p: Palette }) {
                         {h.mentions.length > 0 && (
                           <div style={{ marginTop: 4, display: "flex", gap: 4, flexWrap: "wrap" }}>
                             {h.mentions.map((m) => {
-                              const c = TERMINAL_DATA.candidates.find((c) => c.id === m);
+                              const c = data.candidates.find((c) => c.id === m);
                               return c ? (
                                 <span key={m} style={{ fontFamily: "var(--mono)", fontSize: 9.5, color: c.color, border: `1px solid ${c.color}`, padding: "0 4px", letterSpacing: ".04em" }}>
                                   {c.short.toUpperCase()}
@@ -481,7 +570,8 @@ function PanelFila({ p }: { p: Palette }) {
 }
 
 function PanelHeat({ p }: { p: Palette }) {
-  const { outlets, themes, grid } = TERMINAL_DATA.heatGrid;
+  const { data } = useTerminalView();
+  const { outlets, themes, grid } = data.heatGrid;
   const cell = (v: number) => ({
     background: `color-mix(in srgb, ${p.accent} ${Math.round(v * 100)}%, ${p.surface2})`,
     color: v > 0.55 ? p.bg : p.text,
@@ -506,7 +596,7 @@ function PanelHeat({ p }: { p: Palette }) {
           </thead>
           <tbody>
             {outlets.map((o) => {
-              const ol = TERMINAL_DATA.outlets.find((x) => x.id === o);
+              const ol = data.outlets.find((x) => x.id === o);
               return (
                 <tr key={o}>
                   <td style={{ padding: "4px 8px", color: p.text, whiteSpace: "nowrap", borderBottom: `1px solid ${p.border}` }}>{ol ? ol.name : o}</td>
@@ -530,10 +620,11 @@ function PanelHeat({ p }: { p: Palette }) {
 }
 
 function PanelPoll({ p }: { p: Palette }) {
+  const { data } = useTerminalView();
   return (
-    <Panel p={p} code="PQ-07" label="Datafolha · 1º turno (estimulada)" right="04.mai → 10.mai">
+    <Panel p={p} code="PQ-07" label="Datafolha · 1º turno (estimulada)" right="simulação · sem API">
       <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-        {TERMINAL_DATA.candidates.map((c) => (
+        {data.candidates.map((c) => (
           <div key={c.id} style={{ display: "grid", gridTemplateColumns: "80px 36px 1fr 56px", alignItems: "center", gap: 8 }}>
             <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: p.text }}>{c.short}</div>
             <div style={{ fontFamily: "var(--mono)", fontSize: 9.5, color: p.dim }}>{c.party}</div>
@@ -570,7 +661,8 @@ function PanelPoll({ p }: { p: Palette }) {
 }
 
 function PanelSpectrum({ p }: { p: Palette }) {
-  const { hours, left, center, right } = TERMINAL_DATA.spectrum24h;
+  const { data } = useTerminalView();
+  const { hours, left, center, right } = data.spectrum24h;
   const w = 320,
     h = 160;
   const xStep = w / (hours.length - 1);
@@ -619,10 +711,12 @@ function PanelSpectrum({ p }: { p: Palette }) {
 }
 
 function PanelAgenda({ p }: { p: Palette }) {
+  const { data } = useTerminalView();
+  const dateRight = data.now.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "2-digit" });
   return (
-    <Panel p={p} code="AG-05" label="Agenda Brasília · hoje" right="11.mai.26">
+    <Panel p={p} code="AG-05" label="Agenda Brasília · hoje" right={dateRight}>
       <div style={{ overflowY: "auto", maxHeight: "100%" }}>
-        {TERMINAL_DATA.agendaToday.map((e, i) => {
+        {data.agendaToday.map((e, i) => {
           const status = e.status;
           const sColor = status === "live" ? p.up : status === "done" ? p.muted : p.accent;
           const sLabel = status === "live" ? "AO VIVO" : status === "done" ? "FEITO" : "PRÓX";
@@ -660,7 +754,8 @@ function PanelAgenda({ p }: { p: Palette }) {
 }
 
 function PanelTreemap({ p }: { p: Palette }) {
-  const items = [...TERMINAL_DATA.topicTreemap].sort((a, b) => b.value - a.value);
+  const { data, sources } = useTerminalView();
+  const items = [...data.topicTreemap].sort((a, b) => b.value - a.value);
   const total = items.reduce((s, i) => s + i.value, 0);
   const target = total / 3;
   const rows: { items: typeof items; val: number }[] = [];
@@ -678,7 +773,7 @@ function PanelTreemap({ p }: { p: Palette }) {
   if (row.length) rows.push({ items: row, val: rowVal });
 
   return (
-    <Panel p={p} code="TM-06" label="Temas · peso do fluxo" right="6h">
+    <Panel p={p} code="TM-06" label="Temas · peso do fluxo" right={sources.topicTreemap === "live" ? "RSS/tags" : "simulação"}>
       <div style={{ padding: 8, height: "100%", display: "flex", flexDirection: "column" }}>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
           {rows.map((r, i) => (
@@ -764,9 +859,10 @@ function PanelAlerts({ p, blink }: { p: Palette; blink: boolean }) {
 }
 
 function PanelSourcePulse({ p }: { p: Palette }) {
-  const maxC = Math.max(...TERMINAL_DATA.sourcePulse.map((s) => s.count));
+  const { data, sources } = useTerminalView();
+  const maxC = Math.max(...data.sourcePulse.map((s) => s.count), 1);
   return (
-    <Panel p={p} code="SR-04" label="Pulso de fontes" right={`${TERMINAL_DATA.sourcePulse.length} ativas`}>
+    <Panel p={p} code="SR-04" label="Pulso de fontes" right={sources.sourcePulse === "live" ? `${data.sourcePulse.length} · live` : `${data.sourcePulse.length} · sim`}>
       <div style={{ overflowY: "auto", maxHeight: "100%" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--mono)", fontSize: 11 }}>
           <thead>
@@ -779,8 +875,8 @@ function PanelSourcePulse({ p }: { p: Palette }) {
             </tr>
           </thead>
           <tbody>
-            {TERMINAL_DATA.sourcePulse.map((s) => {
-              const ol = TERMINAL_DATA.outlets.find((o) => o.id === s.outlet);
+            {data.sourcePulse.map((s) => {
+              const ol = data.outlets.find((o) => o.id === s.outlet);
               const c = ol?.kind === "institutional" ? p.cyan : ol?.spectrum === "left" ? "#E11D2A" : ol?.spectrum === "right" ? "#1B7F4B" : p.text;
               return (
                 <tr key={s.outlet} style={{ borderBottom: `1px solid ${p.border}` }}>
@@ -850,13 +946,14 @@ function TweaksPanel({ tweaks, setTweak, p }: { tweaks: TerminalTweaks; setTweak
         right: 16,
         bottom: 16,
         zIndex: 2147483646,
-        width: 260,
+        width: 280,
         background: p.surface,
         border: `1px solid ${p.border}`,
-        borderRadius: 8,
+        borderRadius: 14,
         padding: 12,
         fontFamily: "var(--mono)",
         fontSize: 11,
+        boxShadow: `0 12px 40px color-mix(in srgb, ${p.bg} 40%, transparent)`,
       }}
     >
       <div style={{ color: p.accent, fontWeight: 600, marginBottom: 12, letterSpacing: ".08em" }}>TERMINAL TWEAKS</div>
@@ -870,14 +967,52 @@ function TweaksPanel({ tweaks, setTweak, p }: { tweaks: TerminalTweaks; setTweak
       />
 
       <TweakSelect
+        label="Densidade"
+        value={tweaks.density}
+        options={[
+          { value: "tight", label: "Compacta" },
+          { value: "regular", label: "Regular" },
+          { value: "comfy", label: "Confortável" },
+        ]}
+        onChange={(v) => setTweak("density", v as TerminalTweaks["density"])}
+        p={p}
+      />
+
+      <TweakSelect
+        label="Texto (sans)"
+        value={tweaks.sans}
+        options={[
+          { value: "inter", label: "Inter" },
+          { value: "geist", label: "Geist" },
+          { value: "graphik", label: "Graphik / Sohne" },
+          { value: "serif", label: "Source Serif 4" },
+          { value: "plexserif", label: "IBM Plex Serif" },
+        ]}
+        onChange={(v) => setTweak("sans", v as TerminalTweaks["sans"])}
+        p={p}
+      />
+
+      <TweakSelect
         label="Mono"
         value={tweaks.mono}
         options={[
           { value: "ibm", label: "IBM Plex Mono" },
           { value: "jet", label: "JetBrains Mono" },
           { value: "geist", label: "Geist Mono" },
+          { value: "berk", label: "Berkeley Mono" },
         ]}
         onChange={(v) => setTweak("mono", v as TerminalTweaks["mono"])}
+        p={p}
+      />
+
+      <TweakSelect
+        label="Gráficos"
+        value={tweaks.chartStyle}
+        options={[
+          { value: "bars", label: "Barras" },
+          { value: "lines", label: "Linhas" },
+        ]}
+        onChange={(v) => setTweak("chartStyle", v as TerminalTweaks["chartStyle"])}
         p={p}
       />
 
@@ -930,14 +1065,32 @@ function TweaksPanel({ tweaks, setTweak, p }: { tweaks: TerminalTweaks; setTweak
 
 // Main App
 export default function TerminalDashboard() {
+  const [terminalView, setTerminalView] = useState<MergedTerminalView>(() => mergeTerminalWithLive(null));
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      const live = await fetchLiveOverviewClient();
+      if (!cancelled) setTerminalView(mergeTerminalWithLive(live));
+    }
+    void load();
+    const id = setInterval(load, 5 * 60 * 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
   const [tweaks, setTweaks] = useState<TerminalTweaks>(DEFAULT_TWEAKS);
   const p = PALETTES[tweaks.palette] || PALETTES.onyx;
   const density = DENSITIES[tweaks.density] || DENSITIES.regular;
   const [query, setQuery] = useState("");
-  const [time, setTime] = useState(() => fmtTime(new Date()));
+  const [time, setTime] = useState("--:--:--");
 
   useEffect(() => {
-    const i = setInterval(() => setTime(fmtTime(new Date())), 1000);
+    const tick = () => setTime(fmtTime(new Date()));
+    tick();
+    const i = setInterval(tick, 1000);
     return () => clearInterval(i);
   }, []);
 
@@ -969,13 +1122,16 @@ export default function TerminalDashboard() {
   const gridGap = density.gap;
 
   return (
-    <div style={rootStyle}>
-      {tweaks.showFunctionBar && <FunctionBar p={p} time={time} />}
-      <CommandBar p={p} query={query} setQuery={setQuery} />
-      <TickerStrip p={p} items={TERMINAL_DATA.tickerItems} blink={tweaks.blink} />
-      <HeroTickerStatus p={p} />
+    <TerminalViewContext.Provider value={terminalView}>
+      <div style={rootStyle}>
+        {tweaks.showFunctionBar && <FunctionBar p={p} time={time} />}
+        <CommandBar p={p} query={query} setQuery={setQuery} />
+        <TickerStrip p={p} items={terminalView.data.tickerItems} blink={tweaks.blink} />
+        {tweaks.hero === "ticker" && <HeroTickerStatus p={p} />}
+        {tweaks.hero === "feed" && <HeroHotFeed p={p} />}
+        {tweaks.hero === "editorial" && <HeroEditorial p={p} />}
 
-      <main style={{ padding: gridGap, display: "grid", gap: gridGap, gridTemplateColumns: tweaks.layout === "single" ? "1fr" : cols, gridAutoRows: "minmax(0, auto)" }}>
+        <main style={{ padding: gridGap, display: "grid", gap: gridGap, gridTemplateColumns: tweaks.layout === "single" ? "1fr" : cols, gridAutoRows: "minmax(0, auto)" }}>
         {/* primary column */}
         <div style={{ display: "grid", gap: gridGap, gridTemplateRows: "auto auto", minHeight: 0 }}>
           <div style={{ minHeight: 480 }}>
@@ -1034,8 +1190,6 @@ export default function TerminalDashboard() {
       <StatusBar p={p} time={time} />
       <TweaksPanel tweaks={tweaks} setTweak={setTweak} p={p} />
     </div>
+    </TerminalViewContext.Provider>
   );
 }
-
-// Fix reference to p in TweaksPanel
-const TweakSelect2 = TweakSelect;

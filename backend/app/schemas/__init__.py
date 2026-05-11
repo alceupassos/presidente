@@ -143,14 +143,17 @@ class OverviewResponse(BaseModel):
 
 
 class LiveHeadline(BaseModel):
+    source_key: Optional[str] = None
     source: str
     title: str
     url: str
     published_at: Optional[datetime] = None
     summary: Optional[str] = None
+    tags: list[str] = []
 
 
 class LiveSourceCard(BaseModel):
+    source_key: Optional[str] = None
     source: str
     label: str
     count: int = 0

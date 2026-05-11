@@ -1,6 +1,8 @@
 # Backend
 uvicorn==0.30.6
 fastapi==0.115.0
+pydantic>=2.12,<3
+pydantic-settings>=2.5,<3
 
 # Database
 psycopg2-binary==2.9.10

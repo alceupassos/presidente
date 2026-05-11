@@ -31,11 +31,15 @@ export type SourcePulseItem = {
   share: number;
   last: string;
   latest: string;
+  dataSource?: "live" | "fallback";
 };
 
 export type Headline = {
   id: number;
+  /** Terminal outlet slug when known (chips / heat map); may be a live `source_key` if unmapped */
   outlet: string;
+  /** Human-readable source when `outlet` has no match in static OUTLETS */
+  outletDisplay?: string;
   title: string;
   summary: string;
   themes: string[];
@@ -43,6 +47,8 @@ export type Headline = {
   urgency: number;
   sentiment: number;
   mentions: string[];
+  /** live = RSS/overview; fallback = design bundle mock */
+  dataSource?: "live" | "fallback";
 };
 
 export type HeatGrid = {
@@ -76,6 +82,7 @@ export type TickerItem = {
   tag: string;
   text: string;
   tone: "up" | "down" | "neutral";
+  dataSource?: "live" | "fallback";
 };
 
 export type PaletteName = "onyx" | "carbon" | "midnight" | "paper";
@@ -111,12 +118,15 @@ export type LayoutName = "grid" | "wide" | "three" | "single";
 
 export type HeroName = "ticker" | "feed" | "editorial";
 
+export type ChartStyleName = "bars" | "lines";
+
 export type TerminalTweaks = {
   palette: PaletteName;
   mono: "ibm" | "jet" | "geist" | "berk";
   sans: "inter" | "geist" | "graphik" | "serif" | "plexserif";
   density: DensityName;
   layout: LayoutName;
+  chartStyle: ChartStyleName;
   hero: HeroName;
   showFunctionBar: boolean;
   blink: boolean;

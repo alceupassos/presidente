@@ -246,7 +246,7 @@ const TICKER_ITEMS = [
   { tag: "PT", text: "Lula reúne 9 governadores do NE no Recife; pauta federalismo", tone: "up" as const },
 ];
 
-export const TERMINAL_DATA: TerminalData = {
+export const TERMINAL_FALLBACK_DATA: TerminalData = {
   now: NOW,
   candidates: CANDIDATES,
   outlets: OUTLETS,
@@ -259,3 +259,6 @@ export const TERMINAL_DATA: TerminalData = {
   tickerItems: TICKER_ITEMS,
   themes: THEMES,
 };
+
+/** Alias for pages that only need the design bundle (no live merge). */
+export const TERMINAL_DATA = TERMINAL_FALLBACK_DATA;
