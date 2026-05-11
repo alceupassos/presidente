@@ -401,7 +401,7 @@ function PanelFila({ p }: { p: Palette }) {
           fontSize: 10.5,
         }}
       >
-        {[{ k: "all", n: "TODOS" }, ...TERMINAL_DATA.candidates.map((c) => ({ k: c.id, n: c.short.toUpperCase(), c: c.color }))].map((b) => (
+        {([{ k: "all", n: "TODOS" }, ...TERMINAL_DATA.candidates.map((c) => ({ k: c.id, n: c.short.toUpperCase(), c: c.color }))] as Array<{ k: string; n: string; c?: string }>).map((b) => (
           <button
             key={b.k}
             onClick={() => setFilter(b.k)}
@@ -436,13 +436,13 @@ function PanelFila({ p }: { p: Palette }) {
           </thead>
           <tbody>
             {data.map((h, i) => {
-              const ol = TERMINAL_DATA.outlets.find((o) => o.id === h.outlet) || {};
+              const ol = TERMINAL_DATA.outlets.find((o) => o.id === h.outlet);
               const senColor = h.sentiment > 0.05 ? p.up : h.sentiment < -0.05 ? p.down : p.flat;
               return (
                 <tr key={h.id} style={{ borderBottom: `1px solid ${p.border}` }}>
                   <td style={{ padding: "7px 10px", color: p.dim, fontVariantNumeric: "tabular-nums" }}>{String(i + 1).padStart(2, "0")}</td>
                   <td style={{ padding: "7px 6px", color: p.dim }}>{h.time}</td>
-                  <td style={{ padding: "7px 6px", color: p.text }}>{ol.name || h.outlet}</td>
+                  <td style={{ padding: "7px 6px", color: p.text }}>{ol?.name || h.outlet}</td>
                   <td style={{ padding: "7px 6px", color: p.text, fontFamily: "var(--sans)", fontSize: 13, lineHeight: 1.35, maxWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                       <div style={{ flex: 1 }}>
@@ -780,17 +780,17 @@ function PanelSourcePulse({ p }: { p: Palette }) {
           </thead>
           <tbody>
             {TERMINAL_DATA.sourcePulse.map((s) => {
-              const ol = TERMINAL_DATA.outlets.find((o) => o.id === s.outlet) || {};
-              const c = ol.kind === "institutional" ? p.cyan : ol.spectrum === "left" ? "#E11D2A" : ol.spectrum === "right" ? "#1B7F4B" : p.text;
+              const ol = TERMINAL_DATA.outlets.find((o) => o.id === s.outlet);
+              const c = ol?.kind === "institutional" ? p.cyan : ol?.spectrum === "left" ? "#E11D2A" : ol?.spectrum === "right" ? "#1B7F4B" : p.text;
               return (
                 <tr key={s.outlet} style={{ borderBottom: `1px solid ${p.border}` }}>
                   <td style={{ padding: "5px 10px", color: p.text }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ display: "inline-block", width: 5, height: 5, background: c, borderRadius: 1 }} />
-                      {ol.name || s.outlet}
+                      {ol?.name || s.outlet}
                     </div>
                   </td>
-                  <td style={{ padding: "5px 4px", color: p.dim, fontSize: 9.5, letterSpacing: ".08em" }}>{ol.kind === "institutional" ? "OFC" : "MID"}</td>
+                  <td style={{ padding: "5px 4px", color: p.dim, fontSize: 9.5, letterSpacing: ".08em" }}>{ol?.kind === "institutional" ? "OFC" : "MID"}</td>
                   <td style={{ padding: "5px 4px", textAlign: "right", color: p.text, fontVariantNumeric: "tabular-nums" }}>{s.count}</td>
                   <td style={{ padding: "5px 4px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -945,7 +945,7 @@ export default function TerminalDashboard() {
     setTweaks((prev) => ({ ...prev, [key]: value }));
   };
 
-  const rootStyle: React.CSSProperties = {
+  const rootStyle: React.CSSProperties & Record<`--${string}`, string> = {
     "--bg": p.bg,
     "--surface": p.surface,
     "--surface2": p.surface2,
